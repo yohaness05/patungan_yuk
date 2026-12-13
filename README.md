@@ -54,3 +54,46 @@ Pastikan **Flutter SDK** sudah terinstal di perangkat Anda. Ikuti langkah-langka
 Melalui pengerjaan tugas ini, saya mempelajari pentingnya pemisahan tanggung jawab kode (*separation of concerns*) menggunakan pola arsitektur MVVM dalam pengembangan aplikasi Flutter. Dengan memindahkan seluruh logika perhitungan harga, pengelolaan daftar peserta, dan manipulasi data ke dalam ViewModel, kode pada lapisan View menjadi jauh lebih bersih dan fokus pada penyusunan tata letak widget. Saya juga memahami cara kerja manajemen state reaktif menggunakan `ChangeNotifier` dan `AnimatedBuilder` untuk memperbarui tampilan layar secara otomatis setiap kali data berubah, serta memecah elemen UI berulang ke dalam *custom widgets* seperti `HistoryCard` dan `FoodItemCard`.
 
 Tantangan utama yang saya hadapi adalah pada tahap awal menyusun struktur direktori multi-file agar jalur impor (*import path*) antar-komponen seperti Model, ViewModel, dan View saling terhubung tanpa terjadi kesalahan kompilasi. Selain itu, memastikan daftar peserta yang bertambah banyak tidak menyebabkan *overflow* pada layar membutuhkan penyesuaian widget menggunakan `SingleChildScrollView` horizontal. Tantangan tersebut berhasil diatasi dengan menata hierarki folder secara sistematis dan menguji setiap interaksi UI secara bertahap.
+
+---
+
+## 4. Unit Testing
+
+Pengujian otomatis (*unit testing*) diterapkan menggunakan paket `flutter_test` pada berkas `test/bill_calculation_test.dart` dengan mengikuti pola **Arrange–Act–Assert (AAA)**.
+
+### Fitur dan Logika yang Diuji:
+1. **Format Mata Uang (`CurrencyHelper.formatRupiah`):** Memastikan konversi nilai integer menjadi format string mata uang Rupiah yang valid (contoh: `125000` menjadi `Rp 125.000`).
+2. **Manajemen Pesanan & Subtotal (`ManageBillViewModel`):** Menguji penambahan peserta, penambahan item menu beserta pemesannya, serta kalkulasi otomatis nilai `subtotal`.
+3. **Kalkulasi Total Akhir (`TaxSummaryViewModel.grandTotal`):** Memverifikasi perhitungan total akhir setelah ditambahkan nominal PPN, biaya ongkir (saat mode pesan-antar aktif), pengurangan diskon promo, serta pembulatan *Smart Rounding*.
+4. **Pembagian Tagihan Proporsional (`TaxSummaryViewModel.splitAmounts`):** Memastikan total tagihan terbagi secara akurat dan proporsional kepada masing-masing peserta sesuai harga menu yang mereka pesan.
+
+### Cara Menjalankan Unit Test:
+```bash
+flutter test
+```
+
+## 1. Fitur yang Dipilih
+Fitur yang diuji adalah **Pengelolaan Daftar Menu (*List Menu Management*)** yang terdapat di dalam kelas `ManageBillViewModel` (`lib/viewmodels/manage_bill_viewmodel.dart`). Fitur ini dipilih karena berisi logika manipulasi data dan perhitungan subtotal yang terisolasi penuh dari kode antarmuka pengguna (UI).
+
+## 2. Logika yang Diuji
+Pengujian ditulis pada berkas `test/menu_list_test.dart` menggunakan pola **Arrange–Act–Assert (AAA)** dengan 3 skenario utama:
+
+1. **Penambahan Item Menu & Kalkulasi Subtotal (`addFoodItem`)**
+   * **Arrange:** Menyiapkan `ManageBillViewModel` beserta dua peserta patungan.
+   * **Act:** Menambahkan tiga item menu makanan/minuman beserta daftar pemesannya ke dalam list.
+   * **Assert:** Memverifikasi bahwa seluruh item tersimpan dengan benar dan nilai `subtotal` terjumlah secara otomatis.
+2. **Validasi Input Menu Tidak Valid**
+   * **Arrange:** Menyiapkan `ManageBillViewModel` dan satu peserta.
+   * **Act:** Mencoba memasukkan data yang tidak valid (nama menu kosong, harga `0`, harga negatif, serta daftar pemesan kosong).
+   * **Assert:** Memastikan sistem menolak input tersebut sehingga `foodItems` tetap kosong dan `subtotal` tetap `0`.
+3. **Penghapusan Item Menu (`removeFoodItem`)**
+   * **Arrange:** Menambahkan dua item menu ke dalam daftar.
+   * **Act:** Menghapus salah satu item menu berdasarkan `id` uniknya.
+   * **Assert:** Memverifikasi jumlah item di dalam list berkurang dan nilai `subtotal` otomatis menyesuaikan.
+
+## 3. Cara Menjalankan Unit Test
+Jalankan perintah berikut pada terminal di direktori utama proyek:
+
+```bash
+flutter test test/menu_list_test.dart
+```

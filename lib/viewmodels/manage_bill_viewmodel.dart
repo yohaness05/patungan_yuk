@@ -6,10 +6,13 @@ class ManageBillViewModel extends ChangeNotifier {
   int _selectedNavIndex = 0;
   int get selectedNavIndex => _selectedNavIndex;
 
-  // Kosong di awal (tanpa Raka, Andi, Budi)
-  final List<Participant> _participants = [];
+  int _idCounter = 0;
+  String _generateUniqueId() {
+    _idCounter++;
+    return '${DateTime.now().microsecondsSinceEpoch}_$_idCounter';
+  }
 
-  // Kosong di awal (tanpa Nasi Goreng & Pizza)
+  final List<Participant> _participants = [];
   final List<FoodItem> _foodItems = [];
 
   final List<Color> _avatarPalette = [
@@ -37,7 +40,7 @@ class ManageBillViewModel extends ChangeNotifier {
     final color = _avatarPalette[_participants.length % _avatarPalette.length];
     _participants.add(
       Participant(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: _generateUniqueId(),
         name: name.trim(),
         avatarColor: color,
       ),
@@ -49,7 +52,7 @@ class ManageBillViewModel extends ChangeNotifier {
     if (title.trim().isEmpty || price <= 0 || orderedBy.isEmpty) return;
     _foodItems.add(
       FoodItem(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: _generateUniqueId(),
         title: title.trim(),
         price: price,
         icon: Icons.fastfood,

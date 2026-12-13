@@ -99,7 +99,7 @@ class TaxPromoView extends StatelessWidget {
                           : 'Offline (OFF)',
                       trailing: Switch(
                         value: viewModel.isDeliveryMode,
-                        activeColor: AppColors.lightGreen,
+                        activeThumbColor: AppColors.lightGreen,
                         onChanged: viewModel.toggleDeliveryMode,
                       ),
                     ),
@@ -320,7 +320,7 @@ class TaxPromoView extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) trailing,
+            ?trailing,
           ],
         ),
       ),

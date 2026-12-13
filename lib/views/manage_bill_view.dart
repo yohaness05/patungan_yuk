@@ -105,7 +105,9 @@ class _ManageBillViewState extends State<ManageBillView> {
                       return FilterChip(
                         label: Text(p.name),
                         selected: isSelected,
-                        selectedColor: AppColors.primaryGreen.withOpacity(0.2),
+                        selectedColor: AppColors.primaryGreen.withValues(
+                          alpha: 0.2,
+                        ),
                         checkmarkColor: AppColors.primaryGreen,
                         onSelected: (selected) {
                           setDialogState(() {
