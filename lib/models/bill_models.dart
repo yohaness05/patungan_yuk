@@ -19,12 +19,24 @@ class BillHistory {
   final int amount;
   final int participantCount;
   final String date;
+  final List<FoodItem> items;
+  final int subtotal;
+  final int taxAmount;
+  final int deliveryFee;
+  final int discount;
+  final Map<String, int> splitPerPerson;
 
   const BillHistory({
     required this.title,
     required this.amount,
     required this.participantCount,
     required this.date,
+    this.items = const [],
+    this.subtotal = 0,
+    this.taxAmount = 0,
+    this.deliveryFee = 0,
+    this.discount = 0,
+    this.splitPerPerson = const {},
   });
 
   String get formattedAmount => CurrencyHelper.formatRupiah(amount);
@@ -47,15 +59,16 @@ class FoodItem {
   final String title;
   final int price;
   final IconData icon;
-  final int participantCount;
+  final List<Participant> orderedBy;
 
   const FoodItem({
     required this.id,
     required this.title,
     required this.price,
     required this.icon,
-    required this.participantCount,
+    required this.orderedBy,
   });
 
   String get formattedPrice => CurrencyHelper.formatRupiah(price);
+  int get participantCount => orderedBy.length;
 }

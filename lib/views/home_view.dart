@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../models/bill_models.dart';
 import '../theme/app_colors.dart';
 import '../viewmodels/home_viewmodel.dart';
 import '../widgets/history_card.dart';
@@ -13,12 +15,222 @@ class HomeView extends StatefulWidget {
 }
 
 class _HomeViewState extends State<HomeView> {
-  final HomeViewModel _viewModel = HomeViewModel();
+  final HomeViewModel _viewModel = HomeViewModel.instance;
 
-  @override
-  void dispose() {
-    _viewModel.dispose();
-    super.dispose();
+  void _showHistoryDetailSheet(BuildContext context, BillHistory history) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.72,
+          minChildSize: 0.5,
+          maxChildSize: 0.9,
+          expand: false,
+          builder: (context, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+              child: ListView(
+                controller: scrollController,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    history.title,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${history.date} • ${history.participantCount} Peserta',
+                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                  const Divider(height: 28),
+
+                  // Bagian 1: Pembagian per Peserta
+                  const Text(
+                    'Rincian Bayar per Peserta',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...history.splitPerPerson.entries.map(
+                    (e) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(e.key, style: const TextStyle(fontSize: 14)),
+                          Text(
+                            CurrencyHelper.formatRupiah(e.value),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryGreen,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 28),
+
+                  // Bagian 2: Daftar Pesanan Menu
+                  const Text(
+                    'Daftar Menu Dipesan',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...history.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  'Pemesan: ${item.orderedBy.map((p) => p.name).join(', ')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            item.formattedPrice,
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 28),
+
+                  // Bagian 3: Ringkasan Biaya
+                  _buildCostRow('Subtotal Menu', history.subtotal),
+                  _buildCostRow('PPN / Pajak', history.taxAmount),
+                  _buildCostRow('Ongkir', history.deliveryFee),
+                  _buildCostRow('Diskon Promo', -history.discount),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Total Akhir',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        history.formattedAmount,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: AppColors.primaryGreen,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Tombol Salin Rincian
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        final splits = history.splitPerPerson.entries
+                            .map(
+                              (e) =>
+                                  '${e.key}: ${CurrencyHelper.formatRupiah(e.value)}',
+                            )
+                            .join('\n');
+                        Clipboard.setData(
+                          ClipboardData(
+                            text:
+                                '${history.title} (${history.formattedAmount}):\n$splits',
+                          ),
+                        );
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Rincian riwayat disalin!'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('Salin Rincian Tagihan'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryGreen,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildCostRow(String label, int amount) {
+    final prefix = amount < 0 ? '-' : '';
+    final formatted = CurrencyHelper.formatRupiah(amount.abs());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.black54, fontSize: 13),
+          ),
+          Text('$prefix$formatted', style: const TextStyle(fontSize: 13)),
+        ],
+      ),
+    );
   }
 
   @override
@@ -46,12 +258,46 @@ class _HomeViewState extends State<HomeView> {
                     child: AnimatedBuilder(
                       animation: _viewModel,
                       builder: (context, _) {
+                        if (_viewModel.histories.isEmpty) {
+                          return Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 56,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Belum ada riwayat tagihan',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Tekan "Buat Patungan Baru" untuk memulai',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
                         return ListView.builder(
                           padding: EdgeInsets.zero,
                           itemCount: _viewModel.histories.length,
                           itemBuilder: (context, index) {
+                            final item = _viewModel.histories[index];
                             return HistoryCard(
-                              history: _viewModel.histories[index],
+                              history: item,
+                              onTap: () =>
+                                  _showHistoryDetailSheet(context, item),
                             );
                           },
                         );
@@ -110,11 +356,14 @@ class _HomeViewState extends State<HomeView> {
 
   Widget _buildCreateBillButton(BuildContext context) {
     return InkWell(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const ManageBillView()),
+          MaterialPageRoute(builder: (ctx) => const ManageBillView()),
         );
+        if (mounted) {
+          setState(() {});
+        }
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(

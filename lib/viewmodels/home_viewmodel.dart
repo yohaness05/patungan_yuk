@@ -3,20 +3,17 @@ import 'package:flutter/foundation.dart';
 import '../models/bill_models.dart';
 
 class HomeViewModel extends ChangeNotifier {
-  final List<BillHistory> _histories = [
-    const BillHistory(
-      title: 'Makan Siang Kantor',
-      amount: 245000,
-      participantCount: 3,
-      date: '21 Jan 2023',
-    ),
-    const BillHistory(
-      title: 'GoFood Kopi Sore',
-      amount: 88500,
-      participantCount: 2,
-      date: '29 Jan 2023',
-    ),
-  ];
+  // Singleton: agar semua halaman mengakses data riwayat yang sama
+  static final HomeViewModel instance = HomeViewModel._internal();
+  factory HomeViewModel() => instance;
+  HomeViewModel._internal();
+
+  final List<BillHistory> _histories = [];
 
   List<BillHistory> get histories => List.unmodifiable(_histories);
+
+  void addHistory(BillHistory history) {
+    _histories.insert(0, history);
+    notifyListeners();
+  }
 }

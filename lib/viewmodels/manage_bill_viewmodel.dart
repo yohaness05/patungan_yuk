@@ -6,27 +6,19 @@ class ManageBillViewModel extends ChangeNotifier {
   int _selectedNavIndex = 0;
   int get selectedNavIndex => _selectedNavIndex;
 
-  final List<Participant> _participants = [
-    Participant(id: '1', name: 'Raka', avatarColor: Colors.teal.shade300),
-    Participant(id: '2', name: 'Andi', avatarColor: Colors.orange.shade300),
-    Participant(id: '3', name: 'Budi', avatarColor: Colors.blue.shade300),
-  ];
+  // Kosong di awal (tanpa Raka, Andi, Budi)
+  final List<Participant> _participants = [];
 
-  final List<FoodItem> _foodItems = [
-    const FoodItem(
-      id: '101',
-      title: 'Nasi Goreng Spesial',
-      price: 45000,
-      icon: Icons.rice_bowl,
-      participantCount: 1,
-    ),
-    const FoodItem(
-      id: '102',
-      title: 'Pizza Sharing',
-      price: 120000,
-      icon: Icons.local_pizza,
-      participantCount: 3,
-    ),
+  // Kosong di awal (tanpa Nasi Goreng & Pizza)
+  final List<FoodItem> _foodItems = [];
+
+  final List<Color> _avatarPalette = [
+    Colors.teal.shade400,
+    Colors.orange.shade400,
+    Colors.blue.shade400,
+    Colors.purple.shade400,
+    Colors.pink.shade400,
+    Colors.indigo.shade400,
   ];
 
   List<Participant> get participants => List.unmodifiable(_participants);
@@ -42,26 +34,26 @@ class ManageBillViewModel extends ChangeNotifier {
 
   void addParticipant(String name) {
     if (name.trim().isEmpty) return;
+    final color = _avatarPalette[_participants.length % _avatarPalette.length];
     _participants.add(
       Participant(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         name: name.trim(),
-        avatarColor: Colors.purple.shade300,
+        avatarColor: color,
       ),
     );
     notifyListeners();
   }
 
-  // Fungsi baru untuk menambah menu makanan
-  void addFoodItem(String title, int price) {
-    if (title.trim().isEmpty || price <= 0) return;
+  void addFoodItem(String title, int price, List<Participant> orderedBy) {
+    if (title.trim().isEmpty || price <= 0 || orderedBy.isEmpty) return;
     _foodItems.add(
       FoodItem(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         title: title.trim(),
         price: price,
         icon: Icons.fastfood,
-        participantCount: _participants.length,
+        orderedBy: List.from(orderedBy),
       ),
     );
     notifyListeners();

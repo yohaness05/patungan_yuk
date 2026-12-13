@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/bill_models.dart';
 import '../theme/app_colors.dart';
 import '../viewmodels/manage_bill_viewmodel.dart';
+import '../viewmodels/tax_summary_viewmodel.dart';
 import '../widgets/food_item_card.dart';
+import 'tax_promo_view.dart';
 
 class ManageBillView extends StatefulWidget {
   const ManageBillView({super.key});
@@ -49,51 +51,142 @@ class _ManageBillViewState extends State<ManageBillView> {
     );
   }
 
-  // Dialog baru untuk menambah item menu makanan
   void _showAddFoodDialog() {
+    if (_viewModel.participants.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tambahkan minimal 1 peserta terlebih dahulu!'),
+        ),
+      );
+      return;
+    }
+
     final nameController = TextEditingController();
     final priceController = TextEditingController();
+    final Set<String> selectedParticipantIds = {};
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah Menu'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                hintText: 'Nama makanan/minuman',
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Tambah Menu'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      hintText: 'Nama makanan/minuman',
+                    ),
+                    autofocus: true,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: priceController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      hintText: 'Harga (contoh: 25000)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Dipesan oleh siapa?',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: _viewModel.participants.map((p) {
+                      final isSelected = selectedParticipantIds.contains(p.id);
+                      return FilterChip(
+                        label: Text(p.name),
+                        selected: isSelected,
+                        selectedColor: AppColors.primaryGreen.withOpacity(0.2),
+                        checkmarkColor: AppColors.primaryGreen,
+                        onSelected: (selected) {
+                          setDialogState(() {
+                            if (selected) {
+                              selectedParticipantIds.add(p.id);
+                            } else {
+                              selectedParticipantIds.remove(p.id);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
               ),
-              autofocus: true,
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                hintText: 'Harga (contoh: 25000)',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final price = int.tryParse(priceController.text) ?? 0;
-              _viewModel.addFoodItem(nameController.text, price);
-              Navigator.pop(context);
-            },
-            child: const Text('Tambah'),
-          ),
-        ],
+              ElevatedButton(
+                onPressed: () {
+                  final price = int.tryParse(priceController.text) ?? 0;
+                  final orderedBy = _viewModel.participants
+                      .where((p) => selectedParticipantIds.contains(p.id))
+                      .toList();
+
+                  if (nameController.text.trim().isEmpty ||
+                      price <= 0 ||
+                      orderedBy.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Isi nama, harga, dan pilih minimal 1 pemesan!',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+
+                  _viewModel.addFoodItem(nameController.text, price, orderedBy);
+                  Navigator.pop(context);
+                },
+                child: const Text('Tambah'),
+              ),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  Future<void> _onNavTapped(int index) async {
+    _viewModel.setNavIndex(index);
+    if (index == 2) {
+      if (_viewModel.participants.isEmpty || _viewModel.foodItems.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Isi peserta dan daftar menu terlebih dahulu!'),
+          ),
+        );
+        return;
+      }
+
+      final result = await Navigator.push<BillHistory>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TaxPromoView(
+            viewModel: TaxSummaryViewModel(
+              subtotal: _viewModel.subtotal,
+              participants: _viewModel.participants,
+              foodItems: _viewModel.foodItems,
+            ),
+          ),
+        ),
+      );
+      if (result != null && context.mounted) {
+        Navigator.pop(context, result);
+      }
+    }
   }
 
   @override
@@ -111,7 +204,6 @@ class _ManageBillViewState extends State<ManageBillView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Baris Judul Item List + Tombol Tambah Menu
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -135,18 +227,26 @@ class _ManageBillViewState extends State<ManageBillView> {
                       ),
                       const SizedBox(height: 8),
                       Expanded(
-                        child: ListView.builder(
-                          padding: EdgeInsets.zero,
-                          itemCount: _viewModel.foodItems.length,
-                          itemBuilder: (context, index) {
-                            final item = _viewModel.foodItems[index];
-                            return FoodItemCard(
-                              item: item,
-                              onDelete: () =>
-                                  _viewModel.removeFoodItem(item.id),
-                            );
-                          },
-                        ),
+                        child: _viewModel.foodItems.isEmpty
+                            ? Center(
+                                child: Text(
+                                  'Belum ada menu.\nTambah peserta lalu klik "+ Tambah Menu".',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.grey.shade500),
+                                ),
+                              )
+                            : ListView.builder(
+                                padding: EdgeInsets.zero,
+                                itemCount: _viewModel.foodItems.length,
+                                itemBuilder: (context, index) {
+                                  final item = _viewModel.foodItems[index];
+                                  return FoodItemCard(
+                                    item: item,
+                                    onDelete: () =>
+                                        _viewModel.removeFoodItem(item.id),
+                                  );
+                                },
+                              ),
                       ),
                       _buildSummarySection(),
                     ],
@@ -162,6 +262,16 @@ class _ManageBillViewState extends State<ManageBillView> {
   }
 
   Widget _buildTopSection() {
+    final List<Widget> participantWidgets = _viewModel.participants
+        .map<Widget>(
+          (p) => Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: _buildParticipantTile(p),
+          ),
+        )
+        .toList();
+    participantWidgets.add(_buildAddParticipantTile());
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 48, 16, 20),
       color: AppColors.darkHeader,
@@ -187,17 +297,7 @@ class _ManageBillViewState extends State<ManageBillView> {
           const SizedBox(height: 16),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ..._viewModel.participants.map(
-                  (p) => Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: _buildParticipantTile(p),
-                  ),
-                ),
-                _buildAddParticipantTile(),
-              ],
-            ),
+            child: Row(children: participantWidgets),
           ),
         ],
       ),
@@ -290,25 +390,22 @@ class _ManageBillViewState extends State<ManageBillView> {
   }
 
   Widget _buildBottomNav() {
+    const navItems = [
+      (Icons.home, 'Beranda'),
+      (Icons.people, 'Peserta'),
+      (Icons.receipt_long, 'Tagihan'),
+      (Icons.settings, 'Pengaturan'),
+    ];
     return BottomNavigationBar(
       currentIndex: _viewModel.selectedNavIndex,
-      onTap: _viewModel.setNavIndex,
+      onTap: _onNavTapped,
       type: BottomNavigationBarType.fixed,
       selectedItemColor: AppColors.primaryGreen,
       unselectedItemColor: Colors.grey,
       showUnselectedLabels: false,
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-        BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Peserta'),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.receipt_long),
-          label: 'Tagihan',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.settings),
-          label: 'Pengaturan',
-        ),
-      ],
+      items: navItems
+          .map((e) => BottomNavigationBarItem(icon: Icon(e.$1), label: e.$2))
+          .toList(),
     );
   }
 }

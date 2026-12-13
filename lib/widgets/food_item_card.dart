@@ -55,22 +55,46 @@ class FoodItemCard extends StatelessWidget {
                   style: const TextStyle(color: Colors.black87, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: List.generate(
-                    item.participantCount,
-                    (_) => Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: CircleAvatar(
-                        radius: 10,
-                        backgroundColor: Colors.teal.shade200,
-                        child: const Icon(
-                          Icons.person,
-                          size: 12,
-                          color: Colors.white,
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: item.orderedBy
+                      .map(
+                        (p) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.avatarColor.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 7,
+                                backgroundColor: p.avatarColor,
+                                child: const Icon(
+                                  Icons.person,
+                                  size: 9,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                p.name,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textDark,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
+                      )
+                      .toList(),
                 ),
               ],
             ),
